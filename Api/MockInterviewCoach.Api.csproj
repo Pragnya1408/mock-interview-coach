@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MockInterviewCoach.Api</RootNamespace>
+    <AssemblyName>MockInterviewCoach.Api</AssemblyName>
+    <!-- Lets `dotnet user-secrets` store Pragnya's keys on her laptop,
+         outside the repo. The GUID is an identifier, not a secret. -->
+    <UserSecretsId>mock-interview-coach-api-7f3a2c1e</UserSecretsId>
+  </PropertyGroup>
+
+  <!--
+    Week 2-4 packages. Week 1 was zero external NuGet for the API's own
+    logic; Aspire and Agent Framework necessarily add packages (the plan
+    says so honestly, p5). What each one is for:
+      Microsoft.Agents.AI            — Interviewer / Evaluator / Coach agents
+      Microsoft.Extensions.AI.OpenAI — IChatClient over the OpenAI SDK,
+                                       pointed at the existing Azure OpenAI
+                                       resource (deployment gpt-4.1-mini)
+      Microsoft.Azure.Cosmos         — session persistence when configured
+      Azure.Identity                 — DefaultAzureCredential for Key Vault
+      Azure.Extensions.AspNetCore.Configuration.Secrets
+                                     — Key Vault as a config source
+    Azure Speech is called over plain REST (HttpClient), no SDK needed.
+    No keys, connection strings or secrets anywhere in this project —
+    configuration only (user-secrets / env vars / Key Vault).
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
+    <PackageReference Include="Microsoft.Azure.Cosmos" Version="3.65.0" />
+    <!-- Cosmos SDK serializer dependency; must be referenced explicitly. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ServiceDefaults\MockInterviewCoach.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

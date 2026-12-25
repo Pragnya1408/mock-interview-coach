@@ -1,0 +1,26 @@
+@inject MockInterviewCoach.Web.ApiClient Api
+
+@if (banners is { Length: > 0 })
+{
+    @foreach (var banner in banners)
+    {
+        <div class="alert alert-warning" role="alert">@banner</div>
+    }
+}
+
+@code {
+    private string[]? banners;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var status = await Api.GetStatusAsync();
+            banners = status?.Banners;
+        }
+        catch
+        {
+            banners = ["Could not reach the Coach API — is it running? Start the AppHost, or run Api and Frontend separately."];
+        }
+    }
+}

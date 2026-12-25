@@ -1,0 +1,166 @@
+@page "/progress"
+@rendermode InteractiveServer
+@inject MockInterviewCoach.Web.ApiClient Api
+
+<PageTitle>Progress</PageTitle>
+
+<h1>Progress</h1>
+
+<StatusBanners />
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+else if (progress is null)
+{
+    <p><em>Loading your progress…</em></p>
+}
+else
+{
+    <p>
+        <strong>@progress.TotalSessions</strong> sessions ·
+        <strong>@progress.TotalAnswers</strong> answers ·
+        average STAR <strong>@progress.AverageStarCount/4</strong> ·
+        rambling answers <strong>@progress.RamblingAnswers</strong>
+        @if (progress.AverageClarityScore > 0)
+        {
+            <span>· average clarity <strong>@progress.AverageClarityScore/5</strong> (Evaluator agent)</span>
+        }
+    </p>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="card-title h5">Next question to practise</h2>
+            <p>@progress.NextQuestionReason</p>
+            <a class="btn btn-primary" href="drill?mode=single&questionId=@progress.NextQuestionId">Practise it now</a>
+        </div>
+    </div>
+
+    @if (progress.RepeatedStoryWarnings.Length > 0)
+    {
+        <h2>Repeated stories</h2>
+        @foreach (var warning in progress.RepeatedStoryWarnings)
+        {
+            <div class="alert alert-warning">@warning</div>
+        }
+    }
+
+    <h2>Open gaps</h2>
+    <p>These stay open until you write a real example in your own words. Nothing is invented for you.</p>
+    <ul>
+        @foreach (var gap in progress.OpenGaps)
+        {
+            <li>@gap</li>
+        }
+    </ul>
+
+    <h2>Story usage</h2>
+    <table class="table table-sm" style="max-width: 720px;">
+        <thead><tr><th>Story</th><th>Times used</th><th>Last used</th></tr></thead>
+        <tbody>
+            @foreach (var usage in progress.StoryUsage)
+            {
+                <tr>
+                    <td>@usage.Title</td>
+                    <td>@usage.TimesUsed</td>
+                    <td>@(usage.LastUsedUtc?.ToLocalTime().ToString("yyyy-MM-dd") ?? "never")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h2>Sessions</h2>
+    @if (progress.Sessions.Length == 0)
+    {
+        <p>No sessions yet. <a href="drill?mode=drill">Start a quick drill →</a></p>
+    }
+    else
+    {
+        <table class="table table-sm" style="max-width: 720px;">
+            <thead><tr><th>When</th><th>Mode</th><th>Answered</th><th>Avg STAR</th><th>Rambling</th><th>Done</th></tr></thead>
+            <tbody>
+                @foreach (var s in progress.Sessions.Reverse())
+                {
+                    <tr>
+                        <td>@s.StartedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@s.Mode</td>
+                        <td>@s.QuestionsAnswered/@s.TotalQuestions</td>
+                        <td>@s.AverageStarCount/4</td>
+                        <td>@s.RamblingCount</td>
+                        <td>@(s.Done ? "yes" : "in progress")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <h2 style="margin-top: 2rem;">Delete my data</h2>
+    <p>
+        Deletes every session — transcripts and scores together — from
+        @(storageKind). Audio is never stored, so there is no audio to delete.
+        This cannot be undone.
+    </p>
+    @if (!confirmingDelete)
+    {
+        <button class="btn btn-outline-danger" @onclick="() => confirmingDelete = true">Delete all my sessions</button>
+    }
+    else
+    {
+        <div class="alert alert-danger">
+            <p><strong>Are you sure?</strong> All sessions, transcripts and scores will be deleted.</p>
+            <button class="btn btn-danger" @onclick="DeleteAll" disabled="@deleting">
+                @(deleting ? "Deleting…" : "Yes, delete everything")
+            </button>
+            <button class="btn btn-secondary ms-2" @onclick="() => confirmingDelete = false">Cancel</button>
+        </div>
+    }
+    @if (deleteMessage is not null)
+    {
+        <div class="alert alert-success mt-3">@deleteMessage</div>
+    }
+}
+
+@code {
+    private ApiProgress? progress;
+    private string? error;
+    private string storageKind = "storage";
+    private bool confirmingDelete;
+    private bool deleting;
+    private string? deleteMessage;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            var status = await Api.GetStatusAsync();
+            storageKind = status?.Storage == "cosmos-db" ? "Cosmos DB" : "the local file on this machine";
+            progress = await Api.GetProgressAsync();
+        }
+        catch (Exception ex)
+        {
+            error = $"Could not load progress: {ex.Message} — is the API running?";
+        }
+    }
+
+    private async Task DeleteAll()
+    {
+        deleting = true;
+        try
+        {
+            var result = await Api.DeleteMyDataAsync();
+            deleteMessage = result is null
+                ? "Delete returned nothing — check the API."
+                : $"Deleted {result.DeletedSessions} session(s). {result.RemainingSessions} remaining. {result.Note}";
+            confirmingDelete = false;
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = $"Delete failed: {ex.Message}";
+        }
+        finally { deleting = false; }
+    }
+}

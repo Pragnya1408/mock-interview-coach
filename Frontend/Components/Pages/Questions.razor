@@ -1,0 +1,53 @@
+@page "/questions"
+@rendermode InteractiveServer
+@inject MockInterviewCoach.Web.ApiClient Api
+
+<PageTitle>Question bank</PageTitle>
+
+<h1>Question bank — 30 curated questions</h1>
+
+<p>Each question names what a strong answer must contain. Pick one to practise it on its own.</p>
+
+@if (questions is null)
+{
+    <p><em>Loading the question bank…</em></p>
+}
+else if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else
+{
+    @foreach (var group in questions.GroupBy(q => q.Group))
+    {
+        <h2>@group.Key (@group.Count())</h2>
+        @foreach (var q in group)
+        {
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h3 class="card-title h5">@q.Title</h3>
+                    <p class="card-text">@q.Prompt</p>
+                    <p class="card-text"><strong>Strong answer must contain:</strong> @q.StrongAnswerMustContain</p>
+                    <a class="btn btn-sm btn-primary" href="drill?mode=single&questionId=@q.Id">Practise this one</a>
+                </div>
+            </div>
+        }
+    }
+}
+
+@code {
+    private List<ApiQuestion>? questions;
+    private string? loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            questions = await Api.GetQuestionsAsync();
+        }
+        catch (Exception ex)
+        {
+            loadError = $"Could not load the question bank from the API: {ex.Message}";
+        }
+    }
+}

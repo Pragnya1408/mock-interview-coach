@@ -1,0 +1,29 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MockInterviewCoach.AppHost</RootNamespace>
+    <AssemblyName>MockInterviewCoach.AppHost</AssemblyName>
+    <!-- Development-time orchestrator only. The AppHost is NOT deployed;
+         production (Week 4) is Azure App Service / Container Apps,
+         decided then. -->
+    <IsAspireHost>true</IsAspireHost>
+    <UserSecretsId>3f7a1c2e-9b4d-4a6e-8c1f-5d2e7a9b0c4d</UserSecretsId>
+  </PropertyGroup>
+
+  <!--
+    Pinned to Aspire 13.6.5, the Aspire release current for .NET 10
+    (same as SkinCheck). If the laptop's templates scaffold Aspire 17
+    instead, that release obsoletes AddProject / Aspire.AppHost.Sdk in
+    favour of AddDotnetProject (Aspire.Hosting.Dotnet) — see the
+    commented alternative in Program.cs. Do not mix versions.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Api\MockInterviewCoach.Api.csproj" />
+    <ProjectReference Include="..\Frontend\MockInterviewCoach.Web.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/Api/">
+    <Project Path="Api/MockInterviewCoach.Api.csproj" />
+  </Folder>
+  <Folder Name="/AppHost/">
+    <Project Path="AppHost/MockInterviewCoach.AppHost.csproj" />
+  </Folder>
+  <Folder Name="/Frontend/">
+    <Project Path="Frontend/MockInterviewCoach.Web.csproj" />
+  </Folder>
+  <Folder Name="/ServiceDefaults/">
+    <Project Path="ServiceDefaults/MockInterviewCoach.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/MockInterviewCoach.Tests.csproj" />
+  </Folder>
+</Solution>

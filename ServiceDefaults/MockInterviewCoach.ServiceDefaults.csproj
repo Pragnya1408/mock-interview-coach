@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MockInterviewCoach.ServiceDefaults</RootNamespace>
+    <AssemblyName>MockInterviewCoach.ServiceDefaults</AssemblyName>
+  </PropertyGroup>
+
+  <!--
+    Aspire ServiceDefaults for the Mock Interview Coach (.NET 10 /
+    Aspire 13.6 template versions: Microsoft.Extensions.* 10.10.0,
+    OpenTelemetry 1.17.0). Mirrors the SkinCheck ServiceDefaults.
+    The API calls AddServiceDefaults() at startup; the Blazor
+    frontend does the same. Neither project calls
+    MapDefaultEndpoints() where it would collide with a custom
+    endpoint: the API defines its own GET /health, so it maps only
+    GET /alive (optional) via MapAliveEndpoint().
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.10.0" />
+    <PackageReference Include="Microsoft.Extensions.ServiceDiscovery" Version="10.10.0" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.17.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.17.0" />
+  </ItemGroup>
+
+</Project>

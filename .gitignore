@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+.vs/
+*.user
+
+# Secrets — never commit these. Keys live in user-secrets locally,
+# environment variables / Key Vault in Azure.
+appsettings.Development.json
+appsettings.Production.json
+*.pfx
+*.key
+*.pem
+.env
+
+# Her data: session transcripts and scores (local file store)
+Api/data/
+data/
+
+# Eval sample recording (her voice) — keep out of git
+evals/sample.wav
+Api/evals/sample.wav
+
+# OS noise
+.DS_Store
+Thumbs.db

@@ -1,0 +1,76 @@
+@page "/stories"
+@rendermode InteractiveServer
+@inject MockInterviewCoach.Web.ApiClient Api
+
+<PageTitle>STAR library</PageTitle>
+
+<h1>STAR library</h1>
+
+<p>
+    Verified stories only — seeded from the plan and your resume. Gaps stay open and
+    visible until you write a real example in your own words. Nothing is invented.
+</p>
+
+@if (stories is null)
+{
+    <p><em>Loading the story library…</em></p>
+}
+else if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else
+{
+    <h2>Stories on file (@stories.Count(s => !s.IsGap))</h2>
+    @foreach (var s in stories.Where(s => !s.IsGap))
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h3 class="card-title h5">@s.Title</h3>
+                <p><span class="badge bg-success">@s.Status</span></p>
+                <p class="card-text">@s.Evidence</p>
+                <p class="card-text"><em>@s.Notes</em></p>
+            </div>
+        </div>
+    }
+
+    <h2>Open gaps (@stories.Count(s => s.IsGap))</h2>
+    @foreach (var s in stories.Where(s => s.IsGap))
+    {
+        <div class="card mb-3 border-warning">
+            <div class="card-body">
+                <h3 class="card-title h5">@s.Title</h3>
+                <p><span class="badge bg-warning text-dark">@s.Status — open</span></p>
+                <p class="card-text">@s.Evidence</p>
+                <p class="card-text"><em>@s.Notes</em></p>
+                <a class="btn btn-sm btn-outline-primary" href="drill?mode=single&questionId=@RelatedQuestion(s.Id)">Rehearse this gap</a>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<ApiStory>? stories;
+    private string? loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            stories = await Api.GetStoriesAsync();
+        }
+        catch (Exception ex)
+        {
+            loadError = $"Could not load the story library from the API: {ex.Message}";
+        }
+    }
+
+    // Each gap maps to its behavioural practice question.
+    private static string RelatedQuestion(string storyId) => storyId switch
+    {
+        "gap-disagreement" => "beh-01",
+        "gap-deadline" => "beh-02",
+        "gap-incident" => "beh-03",
+        _ => "beh-01",
+    };
+}

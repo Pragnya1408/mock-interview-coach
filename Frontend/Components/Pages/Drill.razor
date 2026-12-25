@@ -1,0 +1,398 @@
+@page "/drill"
+@rendermode InteractiveServer
+@inject MockInterviewCoach.Web.ApiClient Api
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IDisposable
+
+<PageTitle>Drill</PageTitle>
+
+<h1>@Title</h1>
+
+<StatusBanners />
+
+@if (startError is not null)
+{
+    <div class="alert alert-danger">@startError</div>
+    <p><a href="">Back home</a></p>
+}
+else if (drill is null)
+{
+    <p><em>Starting your drill…</em></p>
+}
+else if (currentQuestion is null && lastResult is null)
+{
+    <h2>Drill complete</h2>
+    <p>You answered @completedAnswers.Count of @drill.QuestionIds.Length questions.
+       Progress, story usage and open gaps are on the <a href="progress">progress page</a>.</p>
+    @foreach (var a in completedAnswers)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h3 class="card-title h5">@QuestionTitle(a.QuestionId)</h3>
+                @if (a.Evaluation is not null)
+                {
+                    <p>@a.Evaluation.Summary</p>
+                    <p><strong>STAR:</strong> @StarCount(a.Evaluation)/4 ·
+                       <strong>Number:</strong> @(a.Evaluation.HasNumber ? "yes" : "no") ·
+                       <strong>Measured explained:</strong> @(a.Evaluation.MeasurementExplained ? "yes" : "no") ·
+                       <strong>Time:</strong> @FormatTime(a.SecondsTaken)</p>
+                }
+                @if (a.Coaching is not null)
+                {
+                    <p><strong>One fix:</strong> @a.Coaching.Fix</p>
+                }
+            </div>
+        </div>
+    }
+    <p><a class="btn btn-primary" href="drill?mode=@Mode">Retry this drill</a> <a class="btn btn-secondary" href="">Back home</a></p>
+}
+else
+{
+    var question = currentQuestion ?? lastResult!.Question;
+    <p>Question @(Math.Min(answeredCount + 1, drill.QuestionIds.Length)) of @drill.QuestionIds.Length — @question.Group</p>
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="card-title h5">@question.Title</h2>
+            <p class="card-text">@(askedText ?? question.Prompt)</p>
+            <p class="card-text"><strong>Strong answer must contain:</strong> @question.StrongAnswerMustContain</p>
+            @if (speechConfigured)
+            {
+                <button class="btn btn-outline-secondary btn-sm" @onclick="SpeakQuestion" disabled="@speaking">
+                    @(speaking ? "Speaking…" : "🔊 Hear the question")
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (followUpText is not null)
+    {
+        <div class="alert alert-info">
+            <strong>Interviewer follow-up:</strong> @followUpText
+            @if (speechConfigured)
+            {
+                <button class="btn btn-outline-secondary btn-sm ms-2" @onclick="SpeakFollowUp" disabled="@speaking">🔊 Hear it</button>
+            }
+        </div>
+    }
+
+    @if (lastResult?.Answer is null)
+    {
+        <p>Timer: <strong>@FormatTime(elapsedSeconds)</strong> — aim for about 90 seconds; over 3 minutes is flagged as rambling.</p>
+
+        @if (speechConfigured)
+        {
+            <div style="margin-bottom: 0.75rem;">
+                @if (!recording)
+                {
+                    <button class="btn btn-danger" @onclick="StartRecording" disabled="@transcribing">🎙 Record my answer</button>
+                }
+                else
+                {
+                    <button class="btn btn-warning" @onclick="StopRecording">⏹ Stop and transcribe</button>
+                    <span class="ms-2">Recording… speak now.</span>
+                }
+                @if (transcribing)
+                {
+                    <span class="ms-2">Transcribing…</span>
+                }
+            </div>
+            @if (voiceError is not null)
+            {
+                <div class="alert alert-warning">@voiceError</div>
+            }
+            @if (transcriptShown)
+            {
+                <p><em>Transcript below — read it, fix any misheard words, then submit. Nothing is scored until you submit.</em></p>
+            }
+        }
+
+        <textarea class="form-control" rows="8" @bind="answerText"
+                  placeholder="Answer out loud if voice is on, or type here as you would say it. Use STAR: Situation, Task, Action, Result — with a number and how you measured it."></textarea>
+
+        @if (followUpText is null && stories is not null)
+        {
+            <div style="margin-top: 0.75rem; max-width: 420px;">
+                <label class="form-label">Story I used (helps the Tracker spot repeats):</label>
+                <select class="form-select" @bind="selectedStoryId">
+                    <option value="">— not tagging —</option>
+                    @foreach (var s in stories.Where(s => !s.IsGap))
+                    {
+                        <option value="@s.Id">@s.Title</option>
+                    }
+                </select>
+            </div>
+        }
+
+        <div style="margin-top: 0.75rem;">
+            <button class="btn btn-primary" @onclick="SubmitAnswer" disabled="@(string.IsNullOrWhiteSpace(answerText) || submitting || recording)">
+                @(submitting ? "Checking…" : followUpText is null ? "Submit answer" : "Submit follow-up answer")
+            </button>
+        </div>
+        @if (submitError is not null)
+        {
+            <div class="alert alert-danger mt-3">@submitError</div>
+        }
+    }
+    else
+    {
+        var answer = lastResult.Answer;
+        var eval = answer.Evaluation;
+        <h2>Your feedback</h2>
+        @if (eval is not null)
+        {
+            <p>@eval.Summary</p>
+            <table class="table table-sm" style="max-width: 640px;">
+                <tr><td>Situation</td><td>@Part(eval.Situation)</td></tr>
+                <tr><td>Task</td><td>@Part(eval.Task)</td></tr>
+                <tr><td>Action</td><td>@Part(eval.Action)</td></tr>
+                <tr><td>Result</td><td>@Part(eval.Result)</td></tr>
+                <tr><td>Number / measured</td><td>@(eval.HasNumber ? "Yes" : "No") / @(eval.MeasurementExplained ? "explained" : "not explained") @Quote(eval.NumberQuote)</td></tr>
+                <tr><td>Clarity</td><td>@eval.ClarityScore/5 — @eval.ClarityComment</td></tr>
+                <tr><td>Words / time</td><td>@answer.Check.WordCount words / @FormatTime(answer.SecondsTaken)@(eval.Rambling ? " — rambling flagged" : "")</td></tr>
+            </table>
+            @if (eval.Flags.Length > 0)
+            {
+                <ul>
+                    @foreach (var f in eval.Flags)
+                    {
+                        <li>@f</li>
+                    }
+                </ul>
+            }
+            <p><em>Evaluation method: @eval.Method.</em></p>
+        }
+        @if (answer.Coaching is not null)
+        {
+            var c = answer.Coaching;
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h3 class="card-title h5">Coach</h3>
+                    <p><strong>Strength:</strong> @c.Strength @Quote(c.StrengthQuote)</p>
+                    <p><strong>One fix:</strong> @c.Fix</p>
+                    <p><strong>Tighter version (your facts only — keep what is true):</strong></p>
+                    <blockquote class="blockquote" style="font-size: 1rem;">@c.BetterVersion</blockquote>
+                    @if (c.GapPrompt is not null)
+                    {
+                        <div class="alert alert-warning">@c.GapPrompt</div>
+                    }
+                    <p><em>Coaching method: @c.Method.</em></p>
+                </div>
+            </div>
+        }
+        <button class="btn btn-primary" @onclick="NextQuestion">
+            @(lastResult.Done ? "See drill summary" : "Next question")
+        </button>
+    }
+}
+
+@code {
+    private string Mode = "drill";
+    private string? QuestionId;
+    private DrillStartResult? drill;
+    private AnswerResult? lastResult;
+    private readonly List<ApiDrillAnswer> completedAnswers = new();
+    private List<ApiStory>? stories;
+    private string? startError;
+    private string? submitError;
+    private string? voiceError;
+    private string answerText = string.Empty;
+    private string? selectedStoryId;
+    private string? askedText;
+    private string? followUpText;
+    private bool submitting;
+    private bool recording;
+    private bool transcribing;
+    private bool speaking;
+    private bool transcriptShown;
+    private bool speechConfigured;
+    private int answeredCount;
+    private int elapsedSeconds;
+    private DateTime questionStartedAt = DateTime.UtcNow;
+    private System.Threading.Timer? timer;
+
+    private string Title => Mode switch
+    {
+        "mock" => "Full mock — 45 minutes",
+        "single" => "One question",
+        _ => "Quick drill — 15 minutes",
+    };
+
+    private ApiQuestion? currentQuestion =>
+        drill is null ? null
+        : answeredCount < drill.Questions.Count ? drill.Questions[answeredCount] : null;
+
+    private string QuestionTitle(string questionId) =>
+        drill?.Questions.FirstOrDefault(q => q.Id == questionId)?.Title ?? questionId;
+
+    private static int StarCount(ApiEvaluation e) =>
+        new[] { e.Situation, e.Task, e.Action, e.Result }.Count(p => p.Present);
+
+    private static string Part(ApiStarPart p) =>
+        (p.Present ? "Present" : "Missing") +
+        (p.Quote is null ? "" : $" — “{p.Quote}”") +
+        (string.IsNullOrWhiteSpace(p.Comment) ? "" : $" ({p.Comment})");
+
+    private static string Quote(string? q) => q is null ? "" : $"— “{q}”";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        Mode = query["mode"] is { Length: > 0 } m ? m : "drill";
+        QuestionId = query["questionId"];
+
+        try
+        {
+            var status = await Api.GetStatusAsync();
+            speechConfigured = status?.SpeechConfigured ?? false;
+            stories = await Api.GetStoriesAsync();
+            drill = await Api.StartDrillAsync(Mode, QuestionId);
+            if (drill is null)
+            {
+                startError = "The API started a drill but returned nothing. Check the API is running.";
+                return;
+            }
+            askedText = drill.FirstQuestionAsked;
+            ResetTimer();
+        }
+        catch (Exception ex)
+        {
+            startError = $"Could not start the drill: {ex.Message} — is the API running?";
+        }
+    }
+
+    private void ResetTimer()
+    {
+        questionStartedAt = DateTime.UtcNow;
+        elapsedSeconds = 0;
+        timer?.Dispose();
+        timer = new System.Threading.Timer(_ =>
+        {
+            elapsedSeconds = (int)(DateTime.UtcNow - questionStartedAt).TotalSeconds;
+            InvokeAsync(StateHasChanged);
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private async Task SpeakQuestion() => await Speak(askedText ?? currentQuestion?.Prompt ?? "");
+    private async Task SpeakFollowUp() => await Speak(followUpText ?? "");
+
+    private async Task Speak(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || speaking) return;
+        speaking = true;
+        voiceError = null;
+        try
+        {
+            var (mp3, error) = await Api.SpeakAsync(text);
+            if (error is not null) voiceError = error;
+            else if (mp3 is not null) await JS.InvokeVoidAsync("coachVoice.playMp3Base64", mp3);
+        }
+        catch (Exception ex)
+        {
+            voiceError = $"Could not play the question: {ex.Message}. It is on screen.";
+        }
+        finally { speaking = false; }
+    }
+
+    private async Task StartRecording()
+    {
+        voiceError = null;
+        try
+        {
+            await JS.InvokeAsync<bool>("coachVoice.startRecording");
+            recording = true;
+        }
+        catch (Exception ex)
+        {
+            voiceError = $"Microphone unavailable: {ex.Message}. Type your answer instead — text mode is a full fallback.";
+        }
+    }
+
+    private async Task StopRecording()
+    {
+        recording = false;
+        transcribing = true;
+        voiceError = null;
+        try
+        {
+            var base64 = await JS.InvokeAsync<string>("coachVoice.stopRecording");
+            var wav = Convert.FromBase64String(base64);
+            var (transcript, error) = await Api.TranscribeAsync(wav);
+            if (error is not null)
+            {
+                voiceError = error;
+            }
+            else if (transcript is not null)
+            {
+                answerText = transcript;
+                transcriptShown = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            voiceError = $"Recording failed: {ex.Message}. Nothing was scored — type your answer instead.";
+        }
+        finally { transcribing = false; }
+    }
+
+    private async Task SubmitAnswer()
+    {
+        if (drill is null || submitting) return;
+        submitting = true;
+        submitError = null;
+        try
+        {
+            var seconds = (int)(DateTime.UtcNow - questionStartedAt).TotalSeconds;
+            var result = followUpText is null
+                ? await Api.SubmitAnswerAsync(drill.Id, answerText, seconds,
+                      string.IsNullOrEmpty(selectedStoryId) ? null : selectedStoryId)
+                : await Api.SubmitFollowUpAsync(drill.Id, answerText, seconds);
+
+            if (result?.FollowUp is not null)
+            {
+                // Interviewer follow-up: keep the same question, ask one more.
+                followUpText = result.FollowUp;
+                answerText = string.Empty;
+                transcriptShown = false;
+                ResetTimer();
+            }
+            else if (result?.Answer is not null)
+            {
+                lastResult = result;
+                answeredCount = result.AnsweredCount;
+                completedAnswers.Add(result.Answer);
+                followUpText = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            submitError = $"Could not submit the answer: {ex.Message}";
+        }
+        finally { submitting = false; }
+    }
+
+    private async Task NextQuestion()
+    {
+        lastResult = null;
+        answerText = string.Empty;
+        selectedStoryId = null;
+        transcriptShown = false;
+        voiceError = null;
+        askedText = null;
+        if (drill is not null && currentQuestion is not null)
+        {
+            try
+            {
+                var ask = await Api.AskCurrentAsync(drill.Id);
+                askedText = ask?.Asked;
+            }
+            catch { /* bank prompt shows instead */ }
+        }
+        ResetTimer();
+    }
+
+    private static string FormatTime(int seconds) =>
+        $"{seconds / 60}:{seconds % 60:00}";
+
+    public void Dispose() => timer?.Dispose();
+}
